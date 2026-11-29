@@ -1528,6 +1528,18 @@ function doLogin(){
   askNotifPermission(); setTimeout(afterLoginNotify,50); setTimeout(function(){ if(currentFcmToken) saveFcmTokenToFirestore(currentFcmToken); else requestFCMPermissionAndToken(); }, 1500);
   render(); toast(`স্বাগতম, ${m.name}`,'<svg class="svgi" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14c1.5-3 3-3 4.5 0s3 3 4.5 0 3-3 4.5 0 3 3 4.5 0"/></svg>');
 }
+
+// সংগঠনের জন্মদিন: ৫ সেপ্টেম্বর ২০২৪ — প্রতি ৫ সেপ্টেম্বর নতুন সংগঠন-বছর
+function getOrgYearInfo(d){
+  d = d || new Date();
+  const y = d.getFullYear(), m = d.getMonth(), day = d.getDate();
+  // anniversary month=8 (Sep), day=5; founding year 2024 = org year 1 from 2024-09-05
+  let endYear = y;
+  if(m < 8 || (m === 8 && day < 5)) endYear = y - 1;
+  const orgYear = endYear - 2024 + 1; // 2024-09-05..2025-09-04 => 1
+  return { orgYear: Math.max(1, orgYear), prefix: 'UA-' + String(Math.max(1, orgYear)).padStart(3,'0') };
+}
+
 function doRegister(){
   const name=document.getElementById('regName').value.trim();
   const mobile=document.getElementById('regMobile').value.trim();
@@ -1542,10 +1554,32 @@ function doRegister(){
   if(pin.length!==6){ toast('৬ সংখ্যার পিন দিন','<svg class="svgi" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9L1.8 18.1A2 2 0 003.5 21h17a2 2 0 001.7-2.9L13.7 3.9a2 2 0 00-3.4 0zM12 9v4M12 17h.01"/></svg>'); return; }
   if(pin!==pin2){ toast('পিন দুটি মিলছে না','<svg class="svgi" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9L1.8 18.1A2 2 0 003.5 21h17a2 2 0 001.7-2.9L13.7 3.9a2 2 0 00-3.4 0zM12 9v4M12 17h.01"/></svg>'); return; }
   if(!agree){ toast('শর্তাবলীতে সম্মত হতে হবে','<svg class="svgi" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9L1.8 18.1A2 2 0 003.5 21h17a2 2 0 001.7-2.9L13.7 3.9a2 2 0 00-3.4 0zM12 9v4M12 17h.01"/></svg>'); return; }
-  const seq = db.nextMemberSeq++;
-  db.members.push({id:`UA-2026-${String(seq).padStart(3,'0')}`,name,mobile,pin,role:'member',status:'PENDING',position:'—',bloodGroup,joinDate:'১৯ সেপ্টেম্বর, ২০২৬',plus:0,minus:0,avatarSeed:name[0],contribution:'DUE',nextDue:'—',lastDonationDate:null,lastDonationPlace:''});
+  const memberId = generateNextMemberId();
+  const joinDate = (typeof bnDateStr==='function') ? bnDateStr(new Date()) : new Date().toLocaleDateString('bn-BD');
+  db.members.push({id:memberId,name,mobile,pin,role:'member',status:'PENDING',position:'—',bloodGroup,joinDate,plus:0,minus:0,avatarSeed:name[0],contribution:'DUE',nextDue:'—',lastDonationDate:null,lastDonationPlace:''});
   notifyAdmins('নতুন সদস্য আবেদন', `${name} (${mobile}) অনুমোদনের অপেক্ষায়`, 'registration', null, 'member.approve');
   session.regStep=2; saveDB(); render();
+}
+/** সদস্য আইডি: UA-OOO-NNN — সংগঠন-বছর (জন্মদিন ৫ সেপ্টেম্বর ২০২৪), প্রতি সংগঠন-বছরে 001 থেকে */
+function generateNextMemberId(){
+  const info = getOrgYearInfo(new Date());
+  const orgYear = info.orgYear;
+  const prefix = info.prefix;
+  const re = new RegExp('^UA-' + String(orgYear).padStart(3, '0') + '-(\\d+)$');
+  let max = 0;
+  (db.members || []).forEach(function(m){
+    const match = String(m.id || '').match(re);
+    if(match){
+      const n = parseInt(match[1], 10);
+      if(n > max) max = n;
+    }
+  });
+  if(!db.memberSeqByOrgYear) db.memberSeqByOrgYear = {};
+  const stored = Number(db.memberSeqByOrgYear[orgYear]) || 0;
+  const next = Math.max(max, stored) + 1;
+  db.memberSeqByOrgYear[orgYear] = next;
+  db.nextMemberSeq = next;
+  return prefix + '-' + String(next).padStart(3, '0');
 }
 function logout(){ clearPersistedSession(); pendingSession=null; session={screen:'app', role:'guest', memberId:null, tab:'home', authView:'login', regStep:1, adminTab:'dashboard'}; render(); }
 function openForgotPassword(){
