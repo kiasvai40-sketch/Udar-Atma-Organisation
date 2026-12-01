@@ -1062,6 +1062,7 @@ function startRealtimeSync(){
       const prevIds = new Set((typeof myNotifications==='function'?myNotifications():[]).map(n=>n.id));
       db = incoming;
       if(!db.notifications) db.notifications = [];
+      try{ if(migrateMemberIdsToOrgYear()) { localStorage.setItem(LS_KEY, JSON.stringify(db)); saveDBToCloud(); } }catch(e){}
       if(!db.reports) db.reports = [];
       ensurePointRules();
       localStorage.setItem(LS_KEY, JSON.stringify(db));
@@ -1418,7 +1419,7 @@ function openModal(html){
 
 /* ---------------- ROUTER / RENDER ---------------- */
 function render(){
-  try{ if(db&&db.members&&!db._idMigratedOrgYear3){ migrateMemberIdsToOrgYear(); if(typeof saveDB==='function') saveDB(); } }catch(e){}
+  try{ if(db&&db.members){ if(migrateMemberIdsToOrgYear() && typeof saveDB==='function') saveDB(); } }catch(e){}
   saveSession();
   const shell = document.getElementById('shell');
   if(session.screen==='auth'){
@@ -1563,49 +1564,109 @@ function doRegister(){
 }
 /** সদস্য আইডি: UA-OOO-NNN — সংগঠন-বছর (জন্মদিন ৫ সেপ্টেম্বর ২০২৪), প্রতি সংগঠন-বছরে 001 থেকে */
 
-/** পুরনো UA-YYYY-NNN / গ্যাপ আইডি → সংগঠন-বছর UA-OOO-NNN ক্রমিক (একবার) */
+
+/** পুরনো/ডুপ্লিকেট আইডি পরিষ্কার → শুধু UA-OOO-NNN (সংগঠন-বছর), মোবাইল অনুযায়ী এক রেকর্ড */
+
+
+function isOrgYearMemberId(id){
+  return /^UA-\d{3}-\d+$/.test(String(id||''));
+}
+function isLegacyCalendarMemberId(id){
+  return /^UA-\d{4}-\d+$/.test(String(id||''));
+}
+/** শুধু সংগঠন-বছর আইডি (UA-003-xxx); পুরনো UA-2026 ইত্যাদি বাদ */
+function listMembers(){
+  return (db.members||[]).filter(function(m){ return isOrgYearMemberId(m.id); });
+}
+/** পুরনো/ডুপ্লিকেট সম্পূর্ণ পরিষ্কার — শুধু UA-OOO-NNN থাকবে */
 function migrateMemberIdsToOrgYear(){
-  if(!db || !db.members || !db.members.length) return;
-  if(db._idMigratedOrgYear3) return;
+  if(!db || !Array.isArray(db.members)) return false;
   const info = (typeof getOrgYearInfo==='function') ? getOrgYearInfo() : {orgYear:3, prefix:'UA-003'};
   const orgYear = info.orgYear || 3;
   const prefix = info.prefix || ('UA-' + String(orgYear).padStart(3,'0'));
-  // sort members by existing numeric suffix then stable order
-  const list = db.members.slice().sort(function(a,b){
+
+  const hasLegacy = db.members.some(function(m){ return isLegacyCalendarMemberId(m.id); });
+  const idCount = {};
+  const mobileCount = {};
+  db.members.forEach(function(m){
+    idCount[m.id] = (idCount[m.id]||0)+1;
+    const mob = String(m.mobile||'').trim();
+    if(mob) mobileCount[mob] = (mobileCount[mob]||0)+1;
+  });
+  const hasDupId = Object.keys(idCount).some(function(k){ return idCount[k]>1; });
+  const hasDupMobile = Object.keys(mobileCount).some(function(k){ return mobileCount[k]>1; });
+  const hasNonOrg = db.members.some(function(m){ return !isOrgYearMemberId(m.id); });
+  // ইতিমধ্যে পরিষ্কার ও ফ্ল্যাগ থাকলে স্কিপ
+  if(db._idMigratedOrgYear3v3 && !hasLegacy && !hasDupId && !hasDupMobile && !hasNonOrg) return false;
+
+  // মোবাইল অনুযায়ী এক রেকর্ড
+  const byMobile = {};
+  const noMobile = [];
+  db.members.forEach(function(m){
+    const mob = String(m.mobile||'').trim();
+    if(!mob){ noMobile.push(m); return; }
+    const prev = byMobile[mob];
+    if(!prev){ byMobile[mob] = m; return; }
+    function score(x){
+      let s = 0;
+      if(x.status==='ACTIVE') s += 100;
+      if(isOrgYearMemberId(x.id)) s += 30;
+      if(isLegacyCalendarMemberId(x.id)) s -= 50;
+      s += (Number(x.plus)||0);
+      return s;
+    }
+    byMobile[mob] = score(m) >= score(prev) ? m : prev;
+  });
+  let unique = Object.keys(byMobile).map(function(k){ return byMobile[k]; }).concat(noMobile);
+  unique.sort(function(a,b){
     const na = parseInt(String(a.id||'').split('-').pop(),10)||0;
     const nb = parseInt(String(b.id||'').split('-').pop(),10)||0;
     if(na!==nb) return na-nb;
-    return String(a.id).localeCompare(String(b.id));
+    return String(a.mobile||'').localeCompare(String(b.mobile||''));
   });
+
   const map = {};
   let seq = 0;
-  list.forEach(function(m){
+  unique.forEach(function(m){
     seq++;
     const newId = prefix + '-' + String(seq).padStart(3,'0');
-    if(m.id !== newId) map[m.id] = newId;
+    if(m.id && m.id !== newId) map[m.id] = newId;
     m.id = newId;
   });
+  db.members = unique;
+
   if(!db.memberSeqByOrgYear) db.memberSeqByOrgYear = {};
   db.memberSeqByOrgYear[orgYear] = seq;
   db.nextMemberSeq = seq + 1;
-  // rewrite references
+
   function remap(v){ return (v && map[v]) ? map[v] : v; }
-  (db.payments||[]).forEach(function(p){ p.member = remap(p.member); });
-  (db.passwordResetRequests||[]).forEach(function(r){ r.memberId = remap(r.memberId); });
+  (db.payments||[]).forEach(function(p){ if(p.member) p.member = remap(p.member); });
+  (db.passwordResetRequests||[]).forEach(function(r){ if(r.memberId) r.memberId = remap(r.memberId); });
   (db.bloodRequests||[]).forEach(function(r){
-    if(r.donors) r.donors.forEach(function(d){ d.memberId = remap(d.memberId); });
+    if(r.donors) r.donors.forEach(function(d){ if(d.memberId) d.memberId = remap(d.memberId); });
   });
   if(db.pointHistory && typeof db.pointHistory==='object'){
     const nh = {};
     Object.keys(db.pointHistory).forEach(function(k){
-      nh[remap(k)] = db.pointHistory[k];
+      const nk = remap(k);
+      if(!nh[nk]) nh[nk] = db.pointHistory[k]||[];
+      else nh[nk] = (nh[nk]||[]).concat(db.pointHistory[k]||[]);
     });
     db.pointHistory = nh;
   }
-  (db.notifications||[]).forEach(function(n){ if(n.to && n.to!=='admins' && n.to!=='all') n.to = remap(n.to); });
-  if(session && session.memberId && map[session.memberId]) session.memberId = map[session.memberId];
+  (db.notifications||[]).forEach(function(n){
+    if(n.to && n.to!=='admins' && n.to!=='all' && n.to!=='superadmin') n.to = remap(n.to);
+  });
+  if(typeof session!=='undefined' && session && session.memberId && map[session.memberId]){
+    session.memberId = map[session.memberId];
+  }
   db._idMigratedOrgYear3 = true;
+  db._idMigratedOrgYear3v2 = true;
+  db._idMigratedOrgYear3v3 = true;
+  return true;
 }
+
+
 
 function generateNextMemberId(){
   const info = getOrgYearInfo(new Date());
