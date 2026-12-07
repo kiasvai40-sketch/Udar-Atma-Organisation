@@ -717,6 +717,65 @@ input,textarea,select,button{max-width:100%;}
 }
 
 
+
+/* ===== PREMIUM LAYER (additive — আগের স্টাইল অপরিবর্তিত, শুধু উন্নত করা) ===== */
+:root{
+  --focus:#E31C24;
+  --shadow-sm:0 1px 2px rgba(15,15,84,.05),0 2px 6px rgba(15,15,84,.04);
+  --shadow-md:0 2px 4px rgba(15,15,84,.05),0 14px 32px -8px rgba(15,15,84,.18);
+  --shadow-lg:0 4px 8px rgba(15,15,84,.08),0 32px 64px -12px rgba(15,15,84,.30);
+  color-scheme:light;
+}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}
+body{line-height:1.7;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;font-feature-settings:"kern","liga";}
+h1,h2,h3,.display{text-wrap:balance;line-height:1.4;}
+p{text-wrap:pretty;}
+
+/* কার্ড: হালকা গভীরতা, ফোনে আটকে-থাকা hover বন্ধ */
+.card,.notice-card,.donor-card,.stat-box,.offer-card,.action-row{box-shadow:var(--shadow-sm);}
+@media (hover:none){
+  .card:hover,.notice-card:hover,.donor-card:hover,.stat-box:hover,.offer-card:hover,.action-row:hover{box-shadow:var(--shadow-sm);background-size:0 2px;border-color:var(--border);}
+  .list-item:hover{padding-left:4px;background-color:transparent;}
+}
+.hero-card{box-shadow:var(--shadow-md),inset 0 1px 0 rgba(255,255,255,.10);}
+.section-title h3{letter-spacing:.01em;}
+
+/* বোতাম ও ফর্ম: বড় টাচ এরিয়া, iOS জুম বন্ধ (১৬px) */
+.btn{min-height:48px;border-radius:10px;letter-spacing:.01em;}
+.btn-sm{min-height:40px;border-radius:8px;}
+input,textarea,select{font-size:16px;min-height:48px;border-radius:10px;}
+textarea{min-height:96px;}
+input::placeholder,textarea::placeholder{color:#8A8AA3;}
+input:focus,textarea:focus,select:focus{border-color:var(--navy);box-shadow:0 0 0 4px rgba(15,15,84,.10),0 3px 0 -1px var(--red);}
+.chip{min-height:38px;display:inline-flex;align-items:center;}
+.modal-title button{width:40px;height:40px;}
+.modal-sheet{box-shadow:0 -24px 60px rgba(10,10,50,.35);}
+
+/* নেভিগেশন: কাচের মতো স্তর */
+.bottomnav{box-shadow:0 18px 40px -8px rgba(10,10,50,.55),inset 0 1px 0 rgba(255,255,255,.10);}
+.navbtn{font-size:11px;}
+.navbtn.active{background:rgba(255,255,255,.11);}
+
+/* ছোট লেখা পড়ার উপযোগী */
+.list-item .meta span,.list-item .tail,.stat-box span,.news-meta{font-size:12.5px;}
+.badge-chip{font-size:12px;}
+.brand-mini small{opacity:.8;}
+
+/* অ্যাক্সেসিবিলিটি: কীবোর্ড ফোকাস রিং সব ইন্টারঅ্যাক্টিভ উপাদানে */
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px;border-radius:6px;}
+.topbar :focus-visible,.bottomnav :focus-visible,.hero-card :focus-visible,.news-masthead :focus-visible{outline-color:#fff;}
+[onclick]:not(button):not(a):not(input):not(select):not(textarea){cursor:pointer;}
+.skip-link{position:absolute;left:-9999px;top:8px;background:#fff;color:var(--navy);padding:10px 14px;border-radius:8px;z-index:1000;font-weight:700;}
+.skip-link:focus{left:8px;}
+
+/* পারফরম্যান্স: দীর্ঘ সংবাদ তালিকা অফস্ক্রিন হলে রেন্ডার এড়ানো */
+.news-card{content-visibility:auto;contain-intrinsic-size:auto 120px;}
+
+/* কম-গতি পছন্দ করলে সব অ্যানিমেশন শান্ত */
+@media (prefers-reduced-motion:reduce){
+  *,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important;}
+  .hero-art .r1,.hero-art .r2,.hero-art img{animation:none!important;}
+}
 </style>
 </head>
 <body>
@@ -1397,7 +1456,7 @@ function getMember(id){ return db.members.find(m=>m.id===id); }
 function currentMember(){ return session.memberId ? getMember(session.memberId) : null; }
 function esc(s){ return (s+'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function avatarInner(m){
-  if(m && m.photoData) return `<img src="${m.photoData}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;">`;
+  if(m && m.photoData) return `<img alt="" src="${m.photoData}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;">`;
   return m ? esc(m.avatarSeed) : '';
 }
 function statusLabel(s){
@@ -2351,7 +2410,7 @@ function handlePhotoSelect(input){
       ctx.drawImage(img, (size-w)/2, (size-h)/2, w, h);
       _pendingPhotoData = canvas.toDataURL('image/jpeg', 0.85);
       const prev = document.getElementById('photoPreview');
-      if(prev) prev.innerHTML = `<img src="${_pendingPhotoData}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;">`;
+      if(prev) prev.innerHTML = `<img alt="" src="${_pendingPhotoData}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;">`;
     };
     img.src = e.target.result;
   };
@@ -4302,6 +4361,26 @@ if('serviceWorker' in navigator){
     var t=false;addEventListener('scroll',function(){if(t)return;t=true;requestAnimationFrame(function(){
       var v=Math.min(scrollY*.18,60)+'px';shell.querySelectorAll('.hero-art').forEach(function(a){a.style.setProperty('--py',v);});t=false;});},{passive:true});
   }
+})();
+</script>
+<script>
+/* কীবোর্ড অ্যাক্সেসিবিলিটি: onclick-যুক্ত div/span/b ইত্যাদিকে ফোকাসযোগ্য করা; বিদ্যমান ক্লিক-লজিক অপরিবর্তিত */
+(function(){
+  var SEL='[onclick]:not(button):not(a):not(input):not(select):not(textarea):not([tabindex])';
+  function enhance(root){
+    try{ (root||document).querySelectorAll(SEL).forEach(function(el){
+      el.setAttribute('tabindex','0'); el.setAttribute('role','button');
+    }); }catch(e){}
+  }
+  document.addEventListener('keydown',function(e){
+    if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.matches&&e.target.matches('[role="button"][onclick]:not(button):not(a)')&&e.target===document.activeElement){
+      e.preventDefault(); e.target.click();
+    }
+  });
+  var t=null;
+  new MutationObserver(function(){ clearTimeout(t); t=setTimeout(function(){enhance(document.body);},120); })
+    .observe(document.documentElement,{childList:true,subtree:true});
+  document.addEventListener('DOMContentLoaded',function(){ enhance(document.body); });
 })();
 </script>
 </body>
