@@ -39,7 +39,7 @@ jobs:
           npm install
           npm install -D @capacitor/assets
 
-      - name: Prepare launcher icon (white BG, scale 0.92)
+      - name: Prepare launcher icon (navy BG, scale 0.92)
         run: |
           mkdir -p resources
           test -f icon-source.png || { echo "icon-source.png missing"; exit 1; }
@@ -49,9 +49,9 @@ jobs:
           side, scale = 1024, 0.92
           ls = int(side * scale)
           logo = src.resize((ls, ls), Image.Resampling.LANCZOS)
-          canvas = Image.new('RGBA', (side, side), (255, 255, 255, 255))
+          canvas = Image.new('RGBA', (side, side), (15, 15, 84, 255))
           canvas.paste(logo, ((side-ls)//2, (side-ls)//2), logo)
-          rgb = Image.new('RGB', (side, side), (255, 255, 255))
+          rgb = Image.new('RGB', (side, side), (15, 15, 84))
           rgb.paste(canvas, mask=canvas.split()[-1])
           rgb.save('resources/icon.png')
           print('launcher icon ready')
@@ -71,8 +71,8 @@ jobs:
       - name: Generate adaptive launcher icons
         run: |
           npx capacitor-assets generate --android \
-            --iconBackgroundColor '#FFFFFF' \
-            --iconBackgroundColorDark '#FFFFFF'
+            --iconBackgroundColor '#0F0F54' \
+            --iconBackgroundColorDark '#0F0F54'
 
       - name: Create notification icons
         run: |
@@ -117,7 +117,7 @@ jobs:
           save_size(im, 'android/app/src/main/res/drawable-xxxhdpi/ic_stat_udar.png', 96)
 
           # Large color notification icon (right side, like Chrome)
-          for cand in ['icon-192.png', 'icon-512.png', 'icon-source.png']:
+          for cand in ['notification-logo.png']:
               p = Path(cand)
               if p.exists():
                   large = Image.open(p).convert('RGBA')
