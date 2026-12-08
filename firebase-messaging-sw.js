@@ -18,7 +18,7 @@ const messaging = firebase.messaging();
 function showPushNotification(title, body, data) {
   var options = {
     body: body || '',
-    icon: '/icon-notification.png',
+    icon: '/notification-logo.png',
     badge: '/badge-96.png',
     data: data || {},
     tag: (data && data.tag) || 'udar-atma-' + String(Date.now()).slice(-6),
