@@ -4383,5 +4383,42 @@ if('serviceWorker' in navigator){
   document.addEventListener('DOMContentLoaded',function(){ enhance(document.body); });
 })();
 </script>
+<script>
+/* ===== অ্যাপ আপডেট পপ-আপ (শুধু Android অ্যাপে) ===== */
+(function(){
+  var C = window.Capacitor;
+  if(!C || !C.isNativePlatform || !C.isNativePlatform()) return;
+  var REPO = 'kiasvai40-sketch/Udar-Atma-Organisation';
+  var APK = 'https://github.com/' + REPO + '/releases/latest/download/Udar-Atma-Release.apk';
+  async function check(){
+    try{
+      var build = 0; // পুরোনো APK-তে App প্লাগইন নেই, তাই 0
+      if(C.isPluginAvailable('App')) build = Number((await C.Plugins.App.getInfo()).build) || 0;
+      var res = await fetch('https://api.github.com/repos/' + REPO + '/releases/latest', {cache:'no-store'});
+      if(!res.ok) return;
+      var rel = await res.json();
+      if(String(rel.body || '').indexOf('in-app-update') === -1) return;
+      var latest = Number(String(rel.tag_name || '').split('.').pop()) || 0;
+      if(latest > build) show();
+    }catch(e){ console.warn('update check failed', e); }
+  }
+  function show(){
+    var box = document.createElement('div');
+    box.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:24px';
+    box.innerHTML = '<div style="background:#fff;color:#0F0F54;border-radius:16px;padding:24px;max-width:320px;width:100%;text-align:center">'
+      + '<h3 style="margin:0 0 8px">নতুন আপডেট এসেছে</h3>'
+      + '<p style="margin:0 0 18px">ডাউনলোড শেষে ফাইলটি খুলে Install চাপুন।</p>'
+      + '<button data-a="go" style="width:100%;padding:13px;border:0;border-radius:10px;background:#E31C24;color:#fff;font-size:16px">আপডেট করুন</button>'
+      + '<button data-a="later" style="width:100%;padding:11px;margin-top:8px;border:0;background:none;color:#0F0F54">পরে</button></div>';
+    box.addEventListener('click', function(e){
+      var a = e.target.getAttribute('data-a');
+      if(a === 'go') window.location.href = APK;
+      if(a) box.remove();
+    });
+    document.body.appendChild(box);
+  }
+  check();
+})();
+</script>
 </body>
 </html>
