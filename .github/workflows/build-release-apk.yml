@@ -236,3 +236,13 @@ jobs:
           files: Udar-Atma-Release.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish app version
+        run: |
+          echo '{ "build": ${{ github.run_number }} }' > app-version.json
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add app-version.json
+          git commit -m "App version ${{ github.run_number }}"
+          git pull --rebase --autostash origin main
+          git push origin HEAD:main
