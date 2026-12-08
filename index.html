@@ -4395,15 +4395,25 @@ if('serviceWorker' in navigator){
       var build = 0; // পুরোনো APK-তে App প্লাগইন নেই, তাই 0
       if(C.isPluginAvailable('App')) build = Number((await C.Plugins.App.getInfo()).build) || 0;
       var res = await fetch('https://api.github.com/repos/' + REPO + '/releases/latest', {cache:'no-store'});
-      if(!res.ok) return;
+      if(!res.ok){ note('GitHub error ' + res.status); return; }
       var rel = await res.json();
-      if(String(rel.body || '').indexOf('in-app-update') === -1) return;
+      if(String(rel.body || '').indexOf('in-app-update') === -1){ note('marker নেই'); return; }
       var latest = Number(String(rel.tag_name || '').split('.').pop()) || 0;
+      note('ইনস্টল ' + build + ', নতুন ' + latest);
       if(latest > build) show();
-    }catch(e){ console.warn('update check failed', e); }
+    }catch(e){ note('ব্যর্থ: ' + (e && e.message)); }
+  }
+  function note(msg){ // সাময়িক: সমস্যা ধরার জন্য
+    var n = document.createElement('div');
+    n.textContent = 'আপডেট চেক: ' + msg;
+    n.style.cssText = 'position:fixed;left:8px;right:8px;top:40px;z-index:100000;background:#000;color:#fff;padding:8px;border-radius:8px;font-size:13px;text-align:center';
+    document.body.appendChild(n);
+    setTimeout(function(){ n.remove(); }, 8000);
   }
   function show(){
+    if(document.getElementById('updBox')) return;
     var box = document.createElement('div');
+    box.id = 'updBox';
     box.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:24px';
     box.innerHTML = '<div style="background:#fff;color:#0F0F54;border-radius:16px;padding:24px;max-width:320px;width:100%;text-align:center">'
       + '<h3 style="margin:0 0 8px">নতুন আপডেট এসেছে</h3>'
@@ -4418,6 +4428,7 @@ if('serviceWorker' in navigator){
     document.body.appendChild(box);
   }
   check();
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) check(); });
 })();
 </script>
 </body>
