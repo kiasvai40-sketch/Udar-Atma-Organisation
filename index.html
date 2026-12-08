@@ -4394,21 +4394,11 @@ if('serviceWorker' in navigator){
     try{
       var build = 0; // পুরোনো APK-তে App প্লাগইন নেই, তাই 0
       if(C.isPluginAvailable('App')) build = Number((await C.Plugins.App.getInfo()).build) || 0;
-      var res = await fetch('https://api.github.com/repos/' + REPO + '/releases/latest', {cache:'no-store'});
-      if(!res.ok){ note('GitHub error ' + res.status); return; }
-      var rel = await res.json();
-      if(String(rel.body || '').indexOf('in-app-update') === -1){ note('marker নেই'); return; }
-      var latest = Number(String(rel.tag_name || '').split('.').pop()) || 0;
-      note('ইনস্টল ' + build + ', নতুন ' + latest);
+      var res = await fetch('https://raw.githubusercontent.com/' + REPO + '/main/app-version.json?t=' + Date.now(), {cache:'no-store'});
+      if(!res.ok) return;
+      var latest = Number((await res.json()).build) || 0;
       if(latest > build) show();
-    }catch(e){ note('ব্যর্থ: ' + (e && e.message)); }
-  }
-  function note(msg){ // সাময়িক: সমস্যা ধরার জন্য
-    var n = document.createElement('div');
-    n.textContent = 'আপডেট চেক: ' + msg;
-    n.style.cssText = 'position:fixed;left:8px;right:8px;top:40px;z-index:100000;background:#000;color:#fff;padding:8px;border-radius:8px;font-size:13px;text-align:center';
-    document.body.appendChild(n);
-    setTimeout(function(){ n.remove(); }, 8000);
+    }catch(e){ console.warn('update check failed', e); }
   }
   function show(){
     if(document.getElementById('updBox')) return;
