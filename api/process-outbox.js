@@ -116,7 +116,7 @@ module.exports = async function handler(req, res) {
                 defaultSound: true,
                 defaultVibrateTimings: true,
                 icon: 'ic_stat_udar',
-                imageUrl: 'https://udar-atma.web.app/icon-192.png',
+                imageUrl: 'https://udar-atma.web.app/notification-logo.png',
               },
             },
           });
@@ -160,7 +160,7 @@ module.exports = async function handler(req, res) {
               notification: {
                 title,
                 body,
-                icon: '/icon-192.png',
+                icon: '/notification-logo.png',
                 badge: '/badge-96.png',
               },
               fcmOptions: { link: '/' },
