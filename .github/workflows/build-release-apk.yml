@@ -62,6 +62,12 @@ jobs:
           rm -rf android
           npx cap add android
 
+      - name: Set app version
+        run: |
+          sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/" android/app/build.gradle
+          sed -i 's/versionName "1.0"/versionName "1.0.${{ github.run_number }}"/' android/app/build.gradle
+          grep -q "versionCode ${{ github.run_number }}$" android/app/build.gradle
+
       - name: Generate adaptive launcher icons
         run: |
           npx capacitor-assets generate --android \
@@ -225,6 +231,7 @@ jobs:
           name: উদার আত্মা v${{ steps.apk.outputs.version }}
           body: |
             ফাইনাল আইকনসহ Release APK
+            in-app-update
             https://udar-atma.web.app/download
           files: Udar-Atma-Release.apk
         env:
