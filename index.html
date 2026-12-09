@@ -788,9 +788,9 @@ input:focus,textarea:focus,select:focus{border-color:var(--navy);box-shadow:0 0 
 <style>
 .hero-card.about-card{justify-content:flex-start;padding-top:22px;}
 .about-head{text-align:center;margin-bottom:14px;position:relative;z-index:1;}
+.about-slogan{position:relative;z-index:1;text-align:center;font-size:12px;font-weight:600;letter-spacing:5px;padding-left:5px;opacity:.85;margin:6px 0 16px;}
 .about-head b{display:inline-block;font-size:17px;font-weight:700;border-bottom:2px solid var(--red);padding-bottom:4px;}
 .hero-card.about-card p{max-width:100%;}
-.about-card .hero-art{left:50%;right:auto;margin-left:-140px;top:-42px;}
 .about-card .hero-art img{display:none;}
 .arch-wrap{position:relative;z-index:1;text-align:center;margin:4px 0 20px;}
 .arch-svg{width:min(64%,230px);height:auto;overflow:visible;display:block;margin:0 auto;}
@@ -802,7 +802,6 @@ input:focus,textarea:focus,select:focus{border-color:var(--navy);box-shadow:0 0 
 .sp-gate .arch-svg{width:100%;transform-origin:50% 78%;}
 #splash .arch-svg .st{animation:stoneIn .42s cubic-bezier(.2,.8,.3,1) calc(var(--d) * .65) both;}
 #splash .arch-svg .key{animation:keyIn .45s cubic-bezier(.5,0,.3,1.4) .9s both;}
-.sp-wave{position:absolute;left:50%;top:14%;width:60px;height:60px;margin:-30px;border-radius:50%;border:3px solid #E31C24;animation:spWave .75s ease-out 1.3s both;}
 .sp-name{width:min(70vw,290px);height:auto;margin-top:8px;animation:sloganIn .5s ease 1.3s both;}
 #splash .sp-slogan{font-size:11px;letter-spacing:5px;animation:sloganIn .5s ease 1.55s both;}
 #splash.go{background-color:transparent;background-image:none;pointer-events:none;transition:background-color .55s ease .05s;}
@@ -810,18 +809,35 @@ input:focus,textarea:focus,select:focus{border-color:var(--navy);box-shadow:0 0 
 #splash.go .sp-name,#splash.go .sp-slogan,#splash.go .sp-canvas,#splash.go .sp-wave{animation:none;opacity:0;transition:opacity .15s;}
 @keyframes stoneIn{from{opacity:0;transform:translate(var(--x),24px);}to{opacity:1;transform:none;}}
 @keyframes keyIn{from{opacity:0;transform:translateY(-110px);}to{opacity:1;transform:none;}}
-@keyframes spWave{0%{opacity:0;transform:scale(.4);}15%{opacity:.9;}100%{opacity:0;transform:scale(7);}}
 @keyframes sloganIn{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:none;}}
 @media (prefers-reduced-motion:reduce){#splash *,.arch-svg .key{animation:none!important;}.sp-wave{display:none;}}
 .mcard-since{font-size:13px;font-weight:600;opacity:.85;line-height:1.4;}
-.mcard-mid{margin-top:12px;}
+.mcard-mid{margin-top:12px;position:relative;padding-right:84px;}
+.mcard-mid .info{min-width:0;overflow-wrap:anywhere;}
+.mcard-logo{position:absolute;right:2px;top:50%;width:68px;height:auto;transform:translateY(-50%);}
 .news-title{margin:0;font-family:'Noto Serif Bengali','Anek Bangla',serif;font-size:26px;font-weight:800;line-height:1.5;}
+</style>
+<style>
+.hero-art .ar{transform-origin:140px 268px;}
+.about-card .hero-art{-webkit-mask-image:linear-gradient(to bottom,#000 0,#000 38%,transparent 72%);mask-image:linear-gradient(to bottom,#000 0,#000 38%,transparent 72%);}
+.about-card .hero-art svg{opacity:1.0;}
+.hero-art .ar1{animation:archBreath 6s ease-in-out infinite;}
+.hero-art .ar2{animation:archBreath 6s ease-in-out -2s infinite;}
+.hero-art .ar3{animation:archBreath 6s ease-in-out -4s infinite;}
+.hero-art .trail{stroke-dasharray:14 86;animation:archTrail 7s linear infinite;}
+.hero-art .key{animation:archKey 3.2s ease-in-out infinite;transform-origin:140px 24px;}
+.hero-art .orb{offset-path:path("M52 268 V140 A88 88 0 0 1 228 140 V268");offset-rotate:0deg;animation:archOrb 9s linear infinite reverse;}
+@keyframes archBreath{0%,100%{transform:scale(1);opacity:1;}50%{transform:scale(1.035);opacity:.7;}}
+@keyframes archTrail{from{stroke-dashoffset:0;}to{stroke-dashoffset:-100;}}
+@keyframes archKey{0%,100%{opacity:.55;transform:translateY(0);}50%{opacity:1;transform:translateY(3px);}}
+@keyframes archOrb{from{offset-distance:0%;}to{offset-distance:100%;}}
+@media (prefers-reduced-motion:reduce){.hero-art .ar,.hero-art .trail,.hero-art .key,.hero-art .orb{animation:none!important;}}
 </style>
 </head>
 <body>
 
 <div id="splash">
-  <div class="sp-gate"><i class="sp-wave"></i></div>
+  <div class="sp-gate"></div>
   <img class="sp-name" id="splashName" alt="উদার আত্মা সংগঠন">
   <p class="sp-slogan">FAITH BINDS US</p>
 </div>
@@ -1166,7 +1182,7 @@ function startRealtimeSync(){
       ensurePointRules();
       localStorage.setItem(LS_KEY, JSON.stringify(db));
       tryRestorePendingSession();
-      if(session.role!=='guest'){ myNotifications().filter(n=>!isReadByMe(n)&&!prevIds.has(n.id)).slice(0,3).forEach((n,i)=>setTimeout(()=>{ sysNotify(n); toast((n.title+(n.body?': '+n.body:'')).slice(0,90), notifIcon(n.type)); }, i*900)); }
+      if(session.role!=='guest'){ newUnseenNotifs().slice(0,3).forEach((n,i)=>setTimeout(()=>{ sysNotify(n); toast((n.title+(n.body?': '+n.body:'')).slice(0,90), notifIcon(n.type)); }, i*900)); }
       if(!document.getElementById('modalRoot')) render(); // don't wipe an open form
     }
   }, e=>console.warn('Realtime sync error', e));
@@ -1895,7 +1911,7 @@ function islamicIcon(size){
 function screenGuestHome(){
   return `<div class="screen">
     <div class="hero-card about-card">
-      <div class="arch-wrap">${ARCH_SVG}<div class="arch-slogan">${db.org.slogan}</div></div>
+      <div class="about-slogan">${db.org.slogan}</div>
       <div class="about-head"><b>প্রতিষ্ঠিত: ${db.org.established}</b></div>
       <p style="white-space:pre-line;">${db.org.about}</p>
     </div>
@@ -2292,6 +2308,7 @@ function screenProfile(){
           <div class="mcard-mid">
             <div class="photo">${avatarInner(m)}</div>
             <div class="info"><b>${esc(m.name)}</b><span>${m.position}</span></div>
+            <img class="mcard-logo" src="${HERO_LOGO}" alt="">
           </div>
           <div class="mcard-bot">
             <div><span>মেম্বার আইডি</span><b>${m.id}</b></div>
@@ -3121,6 +3138,20 @@ function myNotifications(){
     return false;
   });
 }
+/* এই ডিভাইসে আগে দেখানো নোটিফিকেশনের আইডি মনে রাখা — শুধু সত্যিই নতুনগুলোর জন্য পপ-আপ */
+function seenKey(){ return 'ua_seen_notifs_' + (session && session.memberId || ''); }
+function markNotifsSeen(){ try{ localStorage.setItem(seenKey(), JSON.stringify(myNotifications().map(n=>n.id))); }catch(e){} }
+function newUnseenNotifs(){
+  try{
+    if(!session || session.role==='guest' || !session.memberId) return [];
+    const raw = localStorage.getItem(seenKey());
+    if(raw===null){ markNotifsSeen(); return []; }          /* এই ডিভাইসে প্রথমবার: পুরোনোগুলো নতুন নয় */
+    const seen = new Set(JSON.parse(raw)||[]);
+    const fresh = myNotifications().filter(n=>!isReadByMe(n) && !seen.has(n.id));
+    markNotifsSeen();
+    return fresh;
+  }catch(e){ return []; }
+}
 function unreadCount(){ return myNotifications().filter(n=>!isReadByMe(n)).length; }
 function askNotifPermission(){
   try{
@@ -3351,7 +3382,7 @@ function afterLoginNotify(){
   if(session.role==='guest') return;
   runReminders();
   runDuesAutomation();
-  setTimeout(()=>{ const u=unreadCount(); if(u>0) toast(`আপনার ${u}টি নতুন নোটিফিকেশন আছে`, notifIcon('general')); }, 1800);
+  setTimeout(()=>{ const u=newUnseenNotifs().length; if(u>0) toast(`আপনার ${u}টি নতুন নোটিফিকেশন আছে`, notifIcon('general')); }, 1800);
 }
 
 function openBloodPointForm(id){
@@ -4381,7 +4412,7 @@ if('serviceWorker' in navigator){
     root.querySelectorAll('.hero-card').forEach(function(h){
       if(h.querySelector('.hero-art'))return;
       var a=document.createElement('div');a.className='hero-art';a.setAttribute('aria-hidden','true');
-      a.innerHTML='<svg viewBox="0 0 280 280"><g class="r1"><circle cx="140" cy="140" r="130" fill="none" stroke="rgba(255,255,255,.12)"/><path d="M140 10a130 130 0 0 1 92 38" fill="none" stroke="#E31C24" stroke-width="3"/></g><g class="r2"><circle cx="140" cy="140" r="104" fill="none" stroke="rgba(255,255,255,.1)" stroke-dasharray="2 8"/><circle cx="140" cy="36" r="4" fill="#E31C24"/></g><circle cx="140" cy="140" r="78" fill="none" stroke="rgba(255,255,255,.14)"/></svg>'+(src?'<img src="'+src+'" alt="">':'');
+      a.innerHTML='<svg viewBox="0 0 280 280"><g class="ar ar1"><path d="M25 268 V135 A115 115 0 0 1 255 135 V268" pathLength="100" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="1.5"/><path class="trail" d="M25 268 V135 A115 115 0 0 1 255 135 V268" pathLength="100" fill="none" stroke="#E31C24" stroke-width="3" stroke-linecap="round"/></g><g class="ar ar2"><path d="M52 268 V140 A88 88 0 0 1 228 140 V268" fill="none" stroke="rgba(255,255,255,.12)" stroke-dasharray="2 8"/></g><g class="ar ar3"><path d="M79 268 V145 A61 61 0 0 1 201 145 V268" fill="none" stroke="rgba(255,255,255,.14)"/></g><path class="key" d="M127 12h26l-4 24h-18z" fill="#E31C24" opacity=".9"/><circle class="orb" r="4" fill="#E31C24"/></svg>'+(src?'<img src="'+src+'" alt="">':'');
       h.insertBefore(a,h.firstChild);
     });
   }
