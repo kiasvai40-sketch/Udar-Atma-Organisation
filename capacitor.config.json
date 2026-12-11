@@ -18,6 +18,6 @@
   },
   "android": {
     "allowMixedContent": false,
-    "backgroundColor": "#FFFFFF"
+    "backgroundColor": "#0F0F54"
   }
 }
