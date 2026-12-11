@@ -62,6 +62,12 @@ jobs:
           rm -rf android
           npx cap add android
 
+      - name: Navy launch screen
+        run: |
+          S=android/app/src/main/res/values/styles.xml
+          sed -i 's#<item name="android:background">@drawable/splash</item>#<item name="android:background">\#0F0F54</item><item name="windowSplashScreenBackground">\#0F0F54</item>#' "$S"
+          grep -q 'windowSplashScreenBackground' "$S"
+
       - name: Set app version
         run: |
           sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/" android/app/build.gradle
