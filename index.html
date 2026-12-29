@@ -2,7 +2,25 @@
 <html lang="bn">
 <head>
 <meta charset="UTF-8">
-<style>html{background:#0F0F54}</style>
+<style>html{background:#0F0F54}.hmenu{position:relative;}
+.hmenu-list{display:none;position:absolute;right:0;top:calc(100% + 8px);min-width:190px;background:#E31C24;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:6px;z-index:1000;}
+.hmenu-list.open{display:block;}
+.hmenu-item{display:flex;align-items:center;gap:10px;width:100%;padding:12px;border:0;background:none;color:#fff;font:inherit;font-weight:600;cursor:pointer;border-radius:8px;text-align:left;position:relative;}
+.hmenu-item .svgi{width:18px;height:18px;}
+.hmenu-item .dot{width:9px;height:9px;border-radius:50%;background:#fff;margin-left:auto;order:3;}
+.hmenu-item:active{background:rgba(255,255,255,.18);}
+.hmenu > .icon-btn,.hmenu > .icon-btn:hover,.hmenu > .icon-btn:active,.hmenu > .icon-btn:focus{background:linear-gradient(135deg,rgba(255,255,255,.18),rgba(255,255,255,.05)) !important;border:1px solid rgba(255,255,255,.28) !important;border-radius:12px !important;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 6px 16px rgba(0,0,0,.22) !important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);-webkit-tap-highlight-color:transparent;}
+.hmenu > .icon-btn .svgi{width:24px;height:24px;}
+.burger{position:relative;display:block;width:22px;height:18px;}
+.burger i{position:absolute;right:0;height:3px;border-radius:3px;background:#fff;transition:transform .25s,top .25s,width .25s,opacity .2s;}
+.burger i:nth-child(1){top:0;width:22px;}
+.burger i:nth-child(2){top:7.5px;width:15px;background:#E31C24;}
+.burger i:nth-child(3){top:15px;width:9px;}
+.hmenu > .icon-btn[aria-expanded="true"] .burger i:nth-child(1){top:7.5px;transform:rotate(45deg);}
+.hmenu > .icon-btn[aria-expanded="true"] .burger i:nth-child(2){opacity:0;}
+.hmenu > .icon-btn[aria-expanded="true"] .burger i:nth-child(3){top:7.5px;width:22px;transform:rotate(-45deg);}
+@media (prefers-reduced-motion:reduce){.burger i{transition:none;}}
+</style>
 <meta name="google-site-verification" content="QmegHFiIFtNqLxWS2cvQorJ03JOuQizAYIrbWN_g10w" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Udar Atma | উদার আত্মা সংগঠন</title>
@@ -1896,6 +1914,15 @@ function applyAliasesToState(state, aliases){
 function generateNextMemberId(){
   return takeMemberId(getOrgYearInfo(new Date()).orgYear);
 }
+function toggleHeaderMenu(e){
+  e.stopPropagation();
+  const open = document.getElementById('hmenuList').classList.toggle('open');
+  e.currentTarget.setAttribute('aria-expanded', open);
+}
+document.addEventListener('click', function(){
+  const l = document.getElementById('hmenuList');
+  if(l){ l.classList.remove('open'); l.previousElementSibling.setAttribute('aria-expanded','false'); }
+});
 function logout(){ clearPersistedSession(); pendingSession=null; session={screen:'app', role:'guest', memberId:null, tab:'home', authView:'login', regStep:1, adminTab:'dashboard'}; render(); }
 function openForgotPassword(){
   openModal(`
@@ -1928,9 +1955,7 @@ function renderTopbar(){
         <img class="brand-lockup" src="${ORG_NAME_WHITE}" alt="উদার আত্মা সংগঠন">
       </div>
       <div style="display:flex;gap:8px;">
-        ${session.role!=='guest' ? `<button class="icon-btn" onclick="openReports()" title="প্রতিবেদন" aria-label="প্রতিবেদন"><svg class="svgi" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2M9 12h6M9 16h4"/></svg></button>` : ''}
-        ${session.role!=='guest' ? `<button class="icon-btn" onclick="openNotifPanel()" aria-label="নোটিফিকেশন"><svg class="svgi" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.7 1.7 0 003.4 0"/></svg>${unreadCount()?`<span class="dot"></span>`:''}</button>` : ''}
-        ${session.role!=='guest' ? `<button class="icon-btn" onclick="logout()" aria-label="লগআউট"><svg class="svgi" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg></button>` : `<button class="icon-btn" onclick="goToLogin()" aria-label="লগইন"><svg class="svgi" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0110 0v3M6 11h12v10H6V11zM12 15v2"/></svg></button>`}
+        ${session.role!=='guest' ? `<div class="hmenu"><button class="icon-btn" onclick="toggleHeaderMenu(event)" aria-label="মেনু" aria-expanded="false"><span class="burger" aria-hidden="true"><i></i><i></i><i></i></span>${unreadCount()?`<span class="dot"></span>`:''}</button><div class="hmenu-list" id="hmenuList"><button class="hmenu-item" onclick="openReports()" title="প্রতিবেদন" aria-label="প্রতিবেদন"><svg class="svgi" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2M9 12h6M9 16h4"/></svg><span>প্রতিবেদন</span></button><button class="hmenu-item" onclick="openNotifPanel()" aria-label="নোটিফিকেশন"><svg class="svgi" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.7 1.7 0 003.4 0"/></svg>${unreadCount()?`<span class="dot"></span>`:''}<span>নোটিফিকেশন</span></button><button class="hmenu-item" onclick="logout()" aria-label="লগআউট"><svg class="svgi" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>লগআউট</span></button></div></div>` : ''}
       </div>
     </div>
     <h2>${screenTitle()}</h2>
