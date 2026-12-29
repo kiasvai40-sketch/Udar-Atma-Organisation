@@ -1367,6 +1367,7 @@ function saveDB(){
       var local = db; db = remote; try{ migrateMemberIdsToOrgYear(); }finally{ db = local; }
       if(remote.uaSeq){ db.uaSeq = db.uaSeq || {}; Object.keys(remote.uaSeq).forEach(function(k){ db.uaSeq[k] = Math.max(db.uaSeq[k]||0, remote.uaSeq[k]); }); }
       if(remote.idAliases) db.idAliases = Object.assign({}, remote.idAliases, db.idAliases || {});
+      if(db.idAliases) applyAliasesToState(remote, db.idAliases);
       if(remote.notifications || db.notifications){
         db.notifications = mergeById(remote.notifications, db.notifications);
         if(db.notifications.length > 600) db.notifications = db.notifications.slice(0, 600);
@@ -1836,6 +1837,13 @@ function migrateMemberIdsToOrgYear(){
   if(!db.idAliases) db.idAliases = {};
   Object.keys(map).forEach(function(k){ db.idAliases[k] = map[k]; });
 
+  remapMemberRefs(map);
+  applySessionAlias();
+  return true;
+}
+
+/** সদস্য-আইডি যুক্ত সব তথ্য পুরোনো থেকে নতুন আইডিতে নেওয়া */
+function remapMemberRefs(map){
   function remap(v){ return (v && map[v]) ? map[v] : v; }
   function remapKeys(obj, join){
     const out = {};
@@ -1857,8 +1865,32 @@ function migrateMemberIdsToOrgYear(){
     if(n.by) n.by = remap(n.by);
     if(n.readBy) n.readBy = remapKeys(n.readBy);
   });
+}
+
+/** যোগদানের তারিখ অন্য সংগঠন-বছরে গেলে ওই সদস্যের আইডি বদলানো */
+function changeMemberIdForJoinDate(m){
+  const d = parseJoinDate(m.joinDate);
+  if(!d) return false;
+  const orgYear = getOrgYearInfo(d).orgYear;
+  if(m.id.indexOf('UA' + String(orgYear).padStart(2,'0'))===0) return false;
+  const old = m.id, id = takeMemberId(orgYear), map = {};
+  map[old] = id;
+  m.id = id;
+  remapMemberRefs(map);
+  if(!db.idAliases) db.idAliases = {};
+  delete db.idAliases[id];
+  Object.keys(db.idAliases).forEach(function(k){ if(db.idAliases[k]===old) db.idAliases[k] = id; });
+  db.idAliases[old] = id;
   applySessionAlias();
   return true;
+}
+/** ক্লাউডের ডাটায় আগের আইডি থাকলে মার্জের আগে নতুনটা বসানো (ডুপ্লিকেট সদস্য এড়াতে) */
+function applyAliasesToState(state, aliases){
+  const local = db; db = state;
+  try{
+    (db.members||[]).forEach(function(m){ if(aliases[m.id]) m.id = aliases[m.id]; });
+    remapMemberRefs(aliases);
+  }finally{ db = local; }
 }
 
 function generateNextMemberId(){
@@ -3493,7 +3525,9 @@ function saveSuperEditMember(id){
   const position = document.getElementById('supPosition').value;
   const joinDate = document.getElementById('supJoinDate').value.trim();
   if(!avatar||!joinDate){ toast('সব ঘর পূরণ করুন','<svg class="svgi" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9L1.8 18.1A2 2 0 003.5 21h17a2 2 0 001.7-2.9L13.7 3.9a2 2 0 00-3.4 0zM12 9v4M12 17h.01"/></svg>'); return; }
-  const _oldPos=m.position; m.avatarSeed=avatar; m.position=position; m.joinDate=joinDate; if(_oldPos!==position) notifyMember(m.id,'পদবি পরিবর্তন',`আপনার নতুন পদবি: ${position}`,'general');
+  if(joinDate!==m.joinDate && !parseJoinDate(joinDate)){ toast('তারিখ এভাবে লিখুন: ১৫ মার্চ, ২০২৫'); return; }
+  const _oldJoin=m.joinDate, _oldId=m.id;
+  const _oldPos=m.position; m.avatarSeed=avatar; m.position=position; m.joinDate=joinDate; if(_oldJoin!==joinDate && changeMemberIdForJoinDate(m)) notifyMember(m.id,'ইউজার আইডি পরিবর্তন',`আপনার নতুন আইডি: ${m.id} (আগে ছিল ${_oldId})`,'general'); if(_oldPos!==position) notifyMember(m.id,'পদবি পরিবর্তন',`আপনার নতুন পদবি: ${position}`,'general');
   addAudit('সদস্যের প্রোফাইল তথ্য সম্পাদনা করেছেন (ছবি/পদবি/যোগদান)', m.name);
   saveDB(); closeModal(); render(); toast('প্রোফাইল তথ্য হালনাগাদ হয়েছে','<svg class="svgi" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l5 5L20 7"/></svg>');
 }
