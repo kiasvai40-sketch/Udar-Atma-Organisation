@@ -1364,6 +1364,9 @@ function saveDB(){
   return fsDB.collection(FS_COLLECTION).doc(FS_DOC).get().then(function(snap){
     if(snap.exists && snap.data() && snap.data().state){
       var remote = snap.data().state;
+      var local = db; db = remote; try{ migrateMemberIdsToOrgYear(); }finally{ db = local; }
+      if(remote.uaSeq){ db.uaSeq = db.uaSeq || {}; Object.keys(remote.uaSeq).forEach(function(k){ db.uaSeq[k] = Math.max(db.uaSeq[k]||0, remote.uaSeq[k]); }); }
+      if(remote.idAliases) db.idAliases = Object.assign({}, remote.idAliases, db.idAliases || {});
       if(remote.notifications || db.notifications){
         db.notifications = mergeById(remote.notifications, db.notifications);
         if(db.notifications.length > 600) db.notifications = db.notifications.slice(0, 600);
@@ -1713,7 +1716,7 @@ function getOrgYearInfo(d){
   let endYear = y;
   if(m < 8 || (m === 8 && day < 5)) endYear = y - 1;
   const orgYear = endYear - 2024 + 1; // 2024-09-05..2025-09-04 => 1
-  return { orgYear: Math.max(1, orgYear), prefix: 'UA-' + String(Math.max(1, orgYear)).padStart(3,'0') };
+  return { orgYear: Math.max(1, orgYear), prefix: 'UA' + String(Math.max(1, orgYear)).padStart(2,'0') };
 }
 
 function doRegister(){
@@ -1736,131 +1739,130 @@ function doRegister(){
   notifyAdmins('নতুন সদস্য আবেদন', `${name} (${mobile}) অনুমোদনের অপেক্ষায়`, 'registration', null, 'member.approve');
   session.regStep=2; saveDB(); render();
 }
-/** সদস্য আইডি: UA-OOO-NNN — সংগঠন-বছর (জন্মদিন ৫ সেপ্টেম্বর ২০২৪), প্রতি সংগঠন-বছরে 001 থেকে */
-
-
-/** পুরনো/ডুপ্লিকেট আইডি পরিষ্কার → শুধু UA-OOO-NNN (সংগঠন-বছর), মোবাইল অনুযায়ী এক রেকর্ড */
-
-
+/** সদস্য আইডি: UAYYNN — YY = সংগঠন-বছর (৫ সেপ্টেম্বর ২০২৪ থেকে), NN = ওই বছরে যোগদানের ক্রম */
 function isOrgYearMemberId(id){
-  return /^UA-\d{3}-\d+$/.test(String(id||''));
+  return /^UA\d{4,}$/.test(String(id||''));
 }
-function isLegacyCalendarMemberId(id){
-  return /^UA-\d{4}-\d+$/.test(String(id||''));
-}
-/** শুধু সংগঠন-বছর আইডি (UA-003-xxx); পুরনো UA-2026 ইত্যাদি বাদ */
 function listMembers(){
   return (db.members||[]).filter(function(m){ return isOrgYearMemberId(m.id); });
 }
-/** পুরনো/ডুপ্লিকেট সম্পূর্ণ পরিষ্কার — শুধু UA-OOO-NNN থাকবে */
+/** "১৫ মার্চ, ২০২৪" বা "2026-03-15" → Date; পড়া না গেলে null */
+function parseJoinDate(v){
+  const t = String(v||'').replace(/[০-৯]/g, function(d){ return '০১২৩৪৫৬৭৮৯'.indexOf(d); });
+  let x = t.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if(x) return new Date(+x[1], +x[2]-1, +x[3]);
+  x = t.match(/(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})/);
+  if(x) return new Date(+x[3], +x[2]-1, +x[1]);
+  const months = ['জান','ফেব','মার','এপ','মে','জুন','জুল','আগ','সেপ','অক','নভ','ডিস'];
+  x = t.match(/(\d{1,2})\s+([^\s,\d]+)[\s,]+(\d{4})/);
+  if(!x) return null;
+  const mi = months.findIndex(function(p){ return x[2].indexOf(p)===0; });
+  return mi<0 ? null : new Date(+x[3], mi, +x[1]);
+}
+/** ওই সংগঠন-বছরের পরের আইডি (মুছে ফেলা সদস্যের নম্বর আবার ব্যবহার হয় না) */
+function takeMemberId(orgYear){
+  const yy = String(orgYear).padStart(2,'0');
+  const re = new RegExp('^UA' + yy + '(\\d{2,})$');
+  let max = 0;
+  (db.members||[]).forEach(function(m){
+    const x = String(m.id||'').match(re);
+    if(x) max = Math.max(max, parseInt(x[1],10));
+  });
+  if(!db.uaSeq) db.uaSeq = {};
+  const next = Math.max(max, Number(db.uaSeq[yy])||0) + 1;
+  db.uaSeq[yy] = next;
+  return 'UA' + yy + String(next).padStart(2,'0');
+}
+/** অন্য ডিভাইসে পুরোনো আইডিতে লগইন করা সদস্যের সেশন নতুন আইডিতে আনা */
+function applySessionAlias(){
+  if(typeof session==='undefined' || !session || !session.memberId || !db.idAliases) return;
+  const nid = db.idAliases[session.memberId];
+  if(!nid) return;
+  try{
+    const seen = localStorage.getItem('ua_seen_notifs_' + session.memberId);
+    if(seen) localStorage.setItem('ua_seen_notifs_' + nid, seen);
+  }catch(e){}
+  session.memberId = nid;
+  saveSession();
+}
+/** পুরোনো আইডি → নতুন UAYYNN আইডি (যোগদানের তারিখ অনুযায়ী); মোবাইল অনুযায়ী এক রেকর্ড */
 function migrateMemberIdsToOrgYear(){
   if(!db || !Array.isArray(db.members)) return false;
-  const info = (typeof getOrgYearInfo==='function') ? getOrgYearInfo() : {orgYear:3, prefix:'UA-003'};
-  const orgYear = info.orgYear || 3;
-  const prefix = info.prefix || ('UA-' + String(orgYear).padStart(3,'0'));
-
-  const hasLegacy = db.members.some(function(m){ return isLegacyCalendarMemberId(m.id); });
-  const idCount = {};
-  const mobileCount = {};
+  const seenIds = {}, seenMobiles = {};
+  let dirty = false;
   db.members.forEach(function(m){
-    idCount[m.id] = (idCount[m.id]||0)+1;
     const mob = String(m.mobile||'').trim();
-    if(mob) mobileCount[mob] = (mobileCount[mob]||0)+1;
+    if(!isOrgYearMemberId(m.id) || seenIds[m.id] || (mob && seenMobiles[mob])) dirty = true;
+    seenIds[m.id] = true;
+    if(mob) seenMobiles[mob] = true;
   });
-  const hasDupId = Object.keys(idCount).some(function(k){ return idCount[k]>1; });
-  const hasDupMobile = Object.keys(mobileCount).some(function(k){ return mobileCount[k]>1; });
-  const hasNonOrg = db.members.some(function(m){ return !isOrgYearMemberId(m.id); });
-  // ইতিমধ্যে পরিষ্কার ও ফ্ল্যাগ থাকলে স্কিপ
-  if(db._idMigratedOrgYear3v3 && !hasLegacy && !hasDupId && !hasDupMobile && !hasNonOrg) return false;
+  if(!dirty){ applySessionAlias(); return false; }
 
-  // মোবাইল অনুযায়ী এক রেকর্ড
-  const byMobile = {};
-  const noMobile = [];
+  // মোবাইল অনুযায়ী এক রেকর্ড (আগের নিয়ম)
+  function score(x){
+    return (x.status==='ACTIVE'?100:0) + (isOrgYearMemberId(x.id)?30:0) + (Number(x.plus)||0);
+  }
+  const byMobile = {}, noMobile = [], dropped = [];
   db.members.forEach(function(m){
     const mob = String(m.mobile||'').trim();
     if(!mob){ noMobile.push(m); return; }
     const prev = byMobile[mob];
     if(!prev){ byMobile[mob] = m; return; }
-    function score(x){
-      let s = 0;
-      if(x.status==='ACTIVE') s += 100;
-      if(isOrgYearMemberId(x.id)) s += 30;
-      if(isLegacyCalendarMemberId(x.id)) s -= 50;
-      s += (Number(x.plus)||0);
-      return s;
-    }
-    byMobile[mob] = score(m) >= score(prev) ? m : prev;
+    const keep = score(m) >= score(prev) ? m : prev;
+    dropped.push([keep===m ? prev : m, keep]);
+    byMobile[mob] = keep;
   });
-  let unique = Object.keys(byMobile).map(function(k){ return byMobile[k]; }).concat(noMobile);
-  unique.sort(function(a,b){
-    const na = parseInt(String(a.id||'').split('-').pop(),10)||0;
-    const nb = parseInt(String(b.id||'').split('-').pop(),10)||0;
-    if(na!==nb) return na-nb;
-    return String(a.mobile||'').localeCompare(String(b.mobile||''));
-  });
-
-  const map = {};
-  let seq = 0;
-  unique.forEach(function(m){
-    seq++;
-    const newId = prefix + '-' + String(seq).padStart(3,'0');
-    if(m.id && m.id !== newId) map[m.id] = newId;
-    m.id = newId;
+  const unique = db.members.filter(function(m){
+    const mob = String(m.mobile||'').trim();
+    return !mob || byMobile[mob]===m;
   });
   db.members = unique;
 
-  if(!db.memberSeqByOrgYear) db.memberSeqByOrgYear = {};
-  db.memberSeqByOrgYear[orgYear] = seq;
-  db.nextMemberSeq = seq + 1;
+  const map = {}, used = {}, pending = [];
+  unique.forEach(function(m, i){
+    if(isOrgYearMemberId(m.id) && !used[m.id]){ used[m.id] = true; return; }
+    const d = parseJoinDate(m.joinDate) || new Date();
+    const tail = String(m.id||'').match(/-(\d+)$/);
+    pending.push({m:m, d:d, n: tail ? +tail[1] : 0, i:i});
+  });
+  pending.sort(function(a,b){ return (a.d - b.d) || (a.n - b.n) || (a.i - b.i); });
+  pending.forEach(function(p){
+    const old = p.m.id;
+    p.m.id = '';
+    p.m.id = takeMemberId(getOrgYearInfo(p.d).orgYear);
+    if(old && !used[old]) map[old] = p.m.id;
+  });
+  dropped.forEach(function(x){ if(x[0].id && x[0].id !== x[1].id && !used[x[0].id]) map[x[0].id] = x[1].id; });
+  if(!db.idAliases) db.idAliases = {};
+  Object.keys(map).forEach(function(k){ db.idAliases[k] = map[k]; });
 
   function remap(v){ return (v && map[v]) ? map[v] : v; }
+  function remapKeys(obj, join){
+    const out = {};
+    Object.keys(obj||{}).forEach(function(k){
+      const nk = remap(k);
+      out[nk] = (nk in out && join) ? out[nk].concat(obj[k]||[]) : obj[k];
+    });
+    return out;
+  }
   (db.payments||[]).forEach(function(p){ if(p.member) p.member = remap(p.member); });
   (db.passwordResetRequests||[]).forEach(function(r){ if(r.memberId) r.memberId = remap(r.memberId); });
   (db.bloodRequests||[]).forEach(function(r){
-    if(r.donors) r.donors.forEach(function(d){ if(d.memberId) d.memberId = remap(d.memberId); });
+    (r.donors||[]).forEach(function(d){ if(d.memberId) d.memberId = remap(d.memberId); });
   });
-  if(db.pointHistory && typeof db.pointHistory==='object'){
-    const nh = {};
-    Object.keys(db.pointHistory).forEach(function(k){
-      const nk = remap(k);
-      if(!nh[nk]) nh[nk] = db.pointHistory[k]||[];
-      else nh[nk] = (nh[nk]||[]).concat(db.pointHistory[k]||[]);
-    });
-    db.pointHistory = nh;
-  }
+  (db.reports||[]).forEach(function(r){ if(r.likes) r.likes = r.likes.map(remap); });
+  if(db.pointHistory) db.pointHistory = remapKeys(db.pointHistory, true);
   (db.notifications||[]).forEach(function(n){
-    if(n.to && n.to!=='admins' && n.to!=='all' && n.to!=='superadmin') n.to = remap(n.to);
+    if(n.to) n.to = remap(n.to);
+    if(n.by) n.by = remap(n.by);
+    if(n.readBy) n.readBy = remapKeys(n.readBy);
   });
-  if(typeof session!=='undefined' && session && session.memberId && map[session.memberId]){
-    session.memberId = map[session.memberId];
-  }
-  db._idMigratedOrgYear3 = true;
-  db._idMigratedOrgYear3v2 = true;
-  db._idMigratedOrgYear3v3 = true;
+  applySessionAlias();
   return true;
 }
 
-
-
 function generateNextMemberId(){
-  const info = getOrgYearInfo(new Date());
-  const orgYear = info.orgYear;
-  const prefix = info.prefix;
-  const re = new RegExp('^UA-' + String(orgYear).padStart(3, '0') + '-(\\d+)$');
-  let max = 0;
-  (db.members || []).forEach(function(m){
-    const match = String(m.id || '').match(re);
-    if(match){
-      const n = parseInt(match[1], 10);
-      if(n > max) max = n;
-    }
-  });
-  if(!db.memberSeqByOrgYear) db.memberSeqByOrgYear = {};
-  const stored = Number(db.memberSeqByOrgYear[orgYear]) || 0;
-  const next = Math.max(max, stored) + 1;
-  db.memberSeqByOrgYear[orgYear] = next;
-  db.nextMemberSeq = next;
-  return prefix + '-' + String(next).padStart(3, '0');
+  return takeMemberId(getOrgYearInfo(new Date()).orgYear);
 }
 function logout(){ clearPersistedSession(); pendingSession=null; session={screen:'app', role:'guest', memberId:null, tab:'home', authView:'login', regStep:1, adminTab:'dashboard'}; render(); }
 function openForgotPassword(){
